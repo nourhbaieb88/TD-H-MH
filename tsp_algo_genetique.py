@@ -1,212 +1,167 @@
 
 import random
 
-# =====================================
+# ==========================================
 # 1. Donnees du probleme
-# =====================================
+# ==========================================
+
+distances = [
+    [0,  2,  9, 10,  7],
+    [2,  0,  6,  4,  3],
+    [9,  6,  0,  8,  5],
+    [10, 4,  8,  0,  6],
+    [7,  3,  5,  6,  0]
+]
 
 villes = ["A", "B", "C", "D", "E"]
 
-distances = [
-    [0,  2,  9, 10, 7],
-    [2,  0,  6,  4, 3],
-    [9,  6,  0,  8, 5],
-    [10, 4,  8,  0, 6],
-    [7,  3,  5,  6, 0]
-]
-
-# Choisir la ville de depart (son indice)
-ville_depart = 2
-
-# =====================================
+# ==========================================
 # 2. Parametres
-# =====================================
+# ==========================================
 
 taille_population = 6
-nb_generations = 20
+nb_iterations = 10
 prob_croisement = 0.8
 prob_mutation = 0.01
 
-# =====================================
+# ==========================================
 # 3. Calculer le cout
-# =====================================
+# ==========================================
 
 def calculer_cout(chromosome):
 
     cout = 0
 
-    for i in range(len(chromosome)-1):
-
+    for i in range(len(chromosome) - 1):
         cout += distances[chromosome[i]][chromosome[i+1]]
 
-    # Retour vers la ville de depart
     cout += distances[chromosome[-1]][chromosome[0]]
 
     return cout
 
-
-# =====================================
-# 4. Calculer la fonction d'adaptation
-# =====================================
+# ==========================================
+# 4. Calculer la fitness
+# ==========================================
 
 def calculer_fitness(chromosome):
 
-    cout = calculer_cout(chromosome)
+    return 1 / calculer_cout(chromosome)
 
-    return 1 / cout
+# ==========================================
+# 5. Afficher un chromosome
+# ==========================================
 
+def afficher_chromosome(chromosome):
 
-# =====================================
-# 5. Creer la population initiale
-# =====================================
+    resultat = []
 
+    for ville in chromosome:
+        resultat.append(villes[ville])
+
+    resultat.append(villes[chromosome[0]])
+
+    return " -> ".join(resultat)
+
+# ==========================================
+# 6. Population initiale
+# ==========================================
+ville_depart = 2
 population = []
-
-autres_villes = []
-
-for i in range(len(villes)):
-
-    if i != ville_depart:
-        autres_villes.append(i)
 
 for i in range(taille_population):
 
-    chromosome = [ville_depart] + random.sample(
-        autres_villes,
-        len(autres_villes)
-    )
+    autres_villes = [0, 1, 3, 4]
+
+    random.shuffle(autres_villes)
+
+    chromosome = [ville_depart] + autres_villes
 
     population.append(chromosome)
 
+# ==========================================
+# 7. Algorithme genetique
+# ==========================================
 
-# =====================================
-# 6. Selection par roulette
-# =====================================
+meilleur_chromosome = None
+meilleur_cout = float("inf")
 
-def selection_roulette(population):
+for iteration in range(nb_iterations):
 
     fitness = []
 
     for chromosome in population:
-
         fitness.append(calculer_fitness(chromosome))
 
-    parent = random.choices(
-        population,
-        weights=fitness,
-        k=1
-    )[0]
+    nouvelle_population = []
 
-    return parent.copy()
+    while len(nouvelle_population) < taille_population:
 
+        # Selection par roulette
+        parent1 = random.choices(population, weights=fitness, k=1)[0]
+        parent2 = random.choices(population, weights=fitness, k=1)[0]
 
-# =====================================
-# 7. Croisement simple a un point
-# =====================================
+        # Croisement simple
+        if random.random() < prob_croisement:
 
-def croisement(parent1, parent2):
+            point = random.randint(1, len(parent1) - 2)
 
-    n = len(parent1)
+            enfant1 = parent1[:point+1]
+            enfant2 = parent2[:point+1]
 
-    point = random.randint(1, n-1)
+            for v in parent2:
+                if v not in enfant1:
+                    enfant1.append(v)
 
-    enfant = parent1[:point]
+            for v in parent1:
+                if v not in enfant2:
+                    enfant2.append(v)
 
-    for ville in parent2:
+        else:
+            enfant1 = parent1.copy()
+            enfant2 = parent2.copy()
 
-        if ville not in enfant:
+        # Mutation SWAP
+        if random.random() < prob_mutation:
 
-            enfant.append(ville)
+            i = random.randint(1, len(enfant1) - 1)
+            j = random.randint(1, len(enfant1) - 1)
 
-    return enfant
+            enfant1[i], enfant1[j] = enfant1[j], enfant1[i]
 
+        if random.random() < prob_mutation:
 
-# =====================================
-# 8. Mutation
-# =====================================
+            i = random.randint(1, len(enfant2) - 1)
+            j = random.randint(1, len(enfant2) - 1)
 
-def mutation(chromosome):
+            enfant2[i], enfant2[j] = enfant2[j], enfant2[i]
 
-    if random.random() < prob_mutation:
+        nouvelle_population.append(enfant1)
 
-        i, j = random.sample(
-            range(1, len(chromosome)),
-            2
-        )
+        if len(nouvelle_population) < taille_population:
+            nouvelle_population.append(enfant2)
 
-        chromosome[i], chromosome[j] = chromosome[j], chromosome[i]
+    population = nouvelle_population
 
-    return chromosome
-
-
-# =====================================
-# 9. Algorithme genetique
-# =====================================
-
-meilleure_solution = None
-meilleur_cout = float("inf")
-
-for generation in range(nb_generations):
-
-    # Chercher le meilleur individu
+    # Mise a jour du meilleur chromosome
     for chromosome in population:
 
         cout = calculer_cout(chromosome)
 
         if cout < meilleur_cout:
 
+            meilleur_chromosome = chromosome.copy()
             meilleur_cout = cout
-            meilleure_solution = chromosome.copy()
 
-    # Nouvelle population
-    nouvelle_population = []
+    # Affichage
+    print("\nIteration :", iteration + 1)
+    print("Meilleur chromosome :", afficher_chromosome(meilleur_chromosome))
+    print("Meilleur cout :", meilleur_cout)
 
-    # Elitisme
-    nouvelle_population.append(meilleure_solution.copy())
+# ==========================================
+# 8. Resultat final
+# ==========================================
 
-    # Creer les autres individus
-    while len(nouvelle_population) < taille_population:
+print("\n========== RESULTAT FINAL ==========")
 
-        parent1 = selection_roulette(population)
-        parent2 = selection_roulette(population)
-
-        # Croisement
-        if random.random() < prob_croisement:
-
-            enfant = croisement(parent1, parent2)
-
-        else:
-
-            enfant = parent1.copy()
-
-        # Mutation
-        enfant = mutation(enfant)
-
-        nouvelle_population.append(enfant)
-
-    # Remplacer l'ancienne population
-    population = nouvelle_population
-
-    print("Generation", generation+1,
-          "- Meilleur cout :", meilleur_cout)
-
-
-# =====================================
-# 10. Affichage du resultat
-# =====================================
-
-print("\n===== RESULTAT FINAL =====")
-
-print("Ville de depart :", villes[ville_depart])
-
-print("Meilleur chemin :")
-
-for ville in meilleure_solution:
-
-    print(villes[ville], end=" -> ")
-
-print(villes[meilleure_solution[0]])
-
-print("Cout minimal :", meilleur_cout)
-
-print("Fitness :", 1 / meilleur_cout)
+print("Meilleur chromosome :", afficher_chromosome(meilleur_chromosome))
+print("Meilleur cout :", meilleur_cout)
